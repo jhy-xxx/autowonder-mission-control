@@ -9,6 +9,17 @@ if (!container) {
   throw new Error('Root element #root not found');
 }
 
+function showFatal(message: string) {
+  container!.textContent = 'RENDER ERROR: ' + message;
+}
+
+window.addEventListener('error', (event) => {
+  showFatal(event.message || 'unknown script error');
+});
+window.addEventListener('unhandledrejection', (event) => {
+  showFatal(String(event.reason));
+});
+
 createRoot(container).render(
   <StrictMode>
     <BrowserRouter>

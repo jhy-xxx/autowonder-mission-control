@@ -1,4 +1,5 @@
 import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import Dashboard from './pages/Dashboard';
 
 interface PlaceholderProps {
   title: string;
@@ -38,15 +39,7 @@ function WorkitemPage() {
 export default function App() {
   return (
     <Routes>
-      <Route
-        path="/"
-        element={
-          <Placeholder
-            title="总览"
-            detail="实时大屏将在后续工单接入 /api/overview。"
-          />
-        }
-      />
+      <Route path="/" element={<Dashboard />} />
       <Route path="/workitems/:id" element={<WorkitemPage />} />
       <Route
         path="/events"

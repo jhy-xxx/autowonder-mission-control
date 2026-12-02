@@ -220,9 +220,9 @@ class Workitem:
         return cls(
             id=workitem_id,
             title=_text(payload, "title", "name") or workitem_id,
-            status=_text(payload, "status", "state") or "",
+            status=_text(payload, "status", "state", "statusName", "statusLabelKey", "statusCategory") or "",
             updated_at=_text(
-                payload, "updatedAt", "updated_at", "modifiedAt", "modified_at"
+                payload, "updatedAt", "updated_at", "gmtModified", "modifiedAt", "gmtCreate", "createdAt"
             )
             or "",
             assignee_id=_text(payload, "assigneeId", "assignee_id"),
@@ -259,7 +259,7 @@ class Dispatch:
             workitem_id=_text(payload, "workitemId", "workitem_id") or "",
             step_id=_text(payload, "stepId", "step_id") or "",
             status=_normalize_status(payload, _DISPATCH_STATUS, "queued"),
-            created_at=_text(payload, "createdAt", "created_at") or "",
+            created_at=_text(payload, "createdAt", "created_at", "gmtCreate", "gmtModified") or "",
             step_name=_text(payload, "stepName", "step_name"),
             finished_at=_text(payload, "finishedAt", "finished_at"),
         )
@@ -280,7 +280,7 @@ def _extract_items(payload: Any) -> list[Mapping[str, Any]]:
     if isinstance(payload, list):
         return [item for item in payload if isinstance(item, Mapping)]
     if isinstance(payload, Mapping):
-        for key in ("items", "results", "data"):
+        for key in ("items", "results", "data", "list", "records"):
             value = payload.get(key)
             if isinstance(value, list):
                 return [item for item in value if isinstance(item, Mapping)]
@@ -386,12 +386,15 @@ class AwClient:
         self._workspace_id = workspace_id
         try:
             await self._ensure_token()
-            await self._request(
+            payload = await self._request(
                 "POST",
                 WORKSPACE_SWITCH_PATH.format(
                     workspace_id=quote(workspace_id, safe="")
                 ),
             )
+            token = _extract_token(payload)
+            if token:
+                self._token = token
         except Exception:
             self._workspace_id = previous
             raise

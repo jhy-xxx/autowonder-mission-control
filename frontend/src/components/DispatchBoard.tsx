@@ -45,7 +45,11 @@ export function DispatchBoard({ dispatches, now, limit = DEFAULT_LIMIT }: Dispat
               <span className="mc-dispatch__workitem">{dispatch.workitemId}</span>
               <time
                 className="mc-dispatch__time"
-                dateTime={new Date(dispatch.createdAt).toISOString()}
+                dateTime={
+                  Number.isNaN(new Date(dispatch.createdAt).getTime())
+                    ? undefined
+                    : new Date(dispatch.createdAt).toISOString()
+                }
               >
                 {formatRelativeTime(dispatch.createdAt, now)}
               </time>
