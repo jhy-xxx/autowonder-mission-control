@@ -1,0 +1,305 @@
+openapi: 3.0.3
+info:
+  title: AutoWonder Mission Control API
+  version: 0.1.0
+  description: |
+    Read-only observability API for the AutoWonder multi-agent delivery platform.
+    W0 仅定义接口契约，业务实现在后续工单中完成。
+servers:
+  - url: /api
+tags:
+  - name: system
+  - name: overview
+  - name: workitems
+  - name: dispatches
+  - name: events
+
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: 服务健康检查
+      responses:
+        '200':
+          description: 服务可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+  /overview:
+    get:
+      tags: [overview]
+      operationId: getOverview
+      summary: 大屏总览快照
+      description: 返回平台可达性、执行器、Agent、工单与 KPI 的聚合快照。
+      responses:
+        '200':
+          description: 总览快照
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+        '503':
+          description: 上游平台不可达，返回降级快照
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /workitems/{id}:
+    get:
+      tags: [workitems]
+      operationId: getWorkitem
+      summary: 单个工单详情
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 1
+      responses:
+        '200':
+          description: 工单详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkitemDetail'
+        '404':
+          description: 工单不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /dispatches:
+    get:
+      tags: [dispatches]
+      operationId: listDispatches
+      summary: 派发记录列表
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: workitemId
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 50
+      responses:
+        '200':
+          description: 派发记录列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DispatchList'
+
+  /events/stream:
+    get:
+      tags: [events]
+      operationId: streamEvents
+      summary: 实时事件流（SSE）
+      description: |
+        Server-Sent Events 长连接。每个事件为 `event: <type>` + `data: <json>`，
+        客户端通过 EventSource 订阅；服务端按需发送心跳注释行。
+      responses:
+        '200':
+          description: 事件流
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              example: |
+                event: snapshot
+                data: {"generatedAt":"2026-01-01T00:00:00Z"}
+
+components:
+  schemas:
+    HealthResponse:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+        detail:
+          type: string
+
+    Platform:
+      type: object
+      required: [reachable, latencyMs]
+      properties:
+        reachable:
+          type: boolean
+        latencyMs:
+          type: number
+          format: float
+          minimum: 0
+
+    ExecutorStatus:
+      type: string
+      enum: [online, busy, offline, unknown]
+
+    Executor:
+      type: object
+      required: [id, name, status]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        status:
+          $ref: '#/components/schemas/ExecutorStatus'
+        currentWorkitemId:
+          type: string
+          nullable: true
+        lastHeartbeatAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    Agent:
+      type: object
+      required: [id, name, roleCode, status]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        roleCode:
+          type: string
+        status:
+          type: string
+          enum: [idle, working, blocked, offline]
+        activeWorkitemId:
+          type: string
+          nullable: true
+
+    WorkitemSummary:
+      type: object
+      required: [id, title, status, updatedAt]
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        status:
+          type: string
+        assigneeId:
+          type: string
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+
+    WorkitemDetail:
+      allOf:
+        - $ref: '#/components/schemas/WorkitemSummary'
+        - type: object
+          properties:
+            description:
+              type: string
+            dispatches:
+              type: array
+              items:
+                $ref: '#/components/schemas/Dispatch'
+
+    Dispatch:
+      type: object
+      required: [id, workitemId, stepId, status, createdAt]
+      properties:
+        id:
+          type: string
+        workitemId:
+          type: string
+        stepId:
+          type: string
+        stepName:
+          type: string
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed, cancelled]
+        createdAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    DispatchList:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dispatch'
+        total:
+          type: integer
+          minimum: 0
+
+    Kpis:
+      type: object
+      required: [activeWorkitems, runningDispatches, eventsPerMinute, failureRate]
+      properties:
+        activeWorkitems:
+          type: integer
+          minimum: 0
+        runningDispatches:
+          type: integer
+          minimum: 0
+        eventsPerMinute:
+          type: number
+          format: float
+          minimum: 0
+        failureRate:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+
+    Overview:
+      type: object
+      required: [generatedAt, platform, executors, agents, workitems, kpis]
+      properties:
+        generatedAt:
+          type: string
+          format: date-time
+        platform:
+          $ref: '#/components/schemas/Platform'
+        executors:
+          type: array
+          items:
+            $ref: '#/components/schemas/Executor'
+        agents:
+          type: array
+          items:
+            $ref: '#/components/schemas/Agent'
+        workitems:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkitemSummary'
+        kpis:
+          $ref: '#/components/schemas/Kpis'

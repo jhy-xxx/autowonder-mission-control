@@ -1,0 +1,9 @@
+.secrets/
+docs-local/
+*.png
+node_modules/
+__pycache__/
+*.pyc
+.venv/
+dist/
+.DS_Store
